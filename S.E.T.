@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>S.O.L. | Million Year Horizon v8</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Rajdhani:wght@400;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'Rajdhani', sans-serif;
+            background-color: #000000;
+            color: #e5e7eb;
+        }
+        .tech-font {
+            font-family: 'Space Mono', monospace;
+        }
+        /* Custom Scrollbar */
+        .custom-scroll::-webkit-scrollbar { width: 4px; }
+        .custom-scroll::-webkit-scrollbar-track { background: #111827; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #4c1d95; border-radius: 2px; }
+        
+        /* Grid Background Effect - Void Black/Purple */
+        .cyber-grid {
+            background-image: 
+                radial-gradient(circle at 50% 50%, rgba(76, 29, 149, 0.1) 0%, transparent 50%),
+                linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+            background-size: 100% 100%, 40px 40px, 40px 40px;
+        }
+
+        /* Status Indicators */
+        .status-dot { height: 6px; width: 6px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+        .dot-green { background-color: #4ade80; box-shadow: 0 0 8px #4ade80; } 
+        .dot-yellow { background-color: #facc15; } 
+        .dot-void { background-color: #333; border: 1px solid #555; }
+        .dot-purple { background-color: #a78bfa; box-shadow: 0 0 8px #a78bfa; } /* New Deep Time Stars */
+
+        /* Slider Styling - Galactic Scale */
+        input[type=range] { -webkit-appearance: none; background: transparent; }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none; height: 20px; width: 8px; border-radius: 1px;
+            background: #fff; cursor: pointer; margin-top: -8px; 
+            box-shadow: 0 0 15px rgba(255, 255, 255, 0.8);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%; height: 4px; 
+            background: linear-gradient(to right, #be123c 0%, #312e81 50%, #06b6d4 100%); 
+        }
+        
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+    </style>
+</head>
+<body class="overflow-hidden h-screen flex flex-col cyber-grid">
+
+    <!-- HEADER S.O.L. -->
+    <header class="h-16 border-b border-gray-800 bg-gray-900/80 backdrop-blur flex justify-between items-center px-6 shrink-0">
+        <div class="flex items-center gap-4">
+            <div class="h-8 w-8 bg-purple-900 border border-purple-500 rounded flex items-center justify-center text-white font-bold tech-font">∞</div>
+            <div>
+                <h1 class="text-white font-bold tracking-wider text-lg">SISTEMA DE ORGANIZACIÓN LINGÜÍSTICA</h1>
+                <div class="text-xs text-purple-400 tech-font">MÓDULO: HORIZONTE DEL MILLÓN DE AÑOS v8.0</div>
+            </div>
+        </div>
+        <div class="text-right flex items-center gap-3">
+            <div class="text-xs text-gray-500 uppercase text-right leading-tight hidden md:block">
+                <div>Deriva</div>
+                <div>Galáctica</div>
+            </div>
+            <div class="flex items-center bg-black border border-purple-900/50 rounded px-3 py-1 group focus-within:border-purple-500 transition-colors">
+                <span class="text-purple-500 font-bold mr-2 text-xs">ΔT</span>
+                <input type="number" id="manualYearInput" class="bg-transparent text-white font-bold tech-font text-xl w-32 text-right focus:outline-none" value="0" min="-1000000" max="1000000">
+            </div>
+        </div>
+    </header>
+
+    <!-- MAIN LAYOUT -->
+    <main class="flex-1 flex overflow-hidden">
+        
+        <!-- LEFT PANEL: VISUALIZATION -->
+        <div class="flex-1 flex flex-col p-4 gap-4 overflow-y-auto relative">
+            
+            <!-- Controls Overlay -->
+            <div class="absolute top-6 left-6 right-6 z-20 flex justify-between pointer-events-none">
+                <div class="bg-black/80 backdrop-blur border border-gray-800 p-2 rounded pointer-events-auto">
+                    <div class="text-[10px] text-gray-500 tech-font mb-1">ESCALA: 1 MILLÓN DE AÑOS</div>
+                    <div class="flex gap-2">
+                        <button id="playBtn" class="bg-purple-900 hover:bg-purple-800 text-white text-xs font-bold px-4 py-1 rounded border border-purple-700 transition-colors">
+                            ▶ SIMULAR
+                        </button>
+                        <button id="resetBtn" class="bg-gray-800 hover:bg-gray-700 text-gray-300 text-xs px-3 py-1 rounded border border-gray-700">
+                            RESET
+                        </button>
+                    </div>
+                </div>
+                <div id="eraPanel" class="bg-black/80 backdrop-blur border border-purple-900/50 p-2 rounded text-right">
+                    <div id="yearDisplay" class="text-2xl font-bold text-white tech-font">2026 DC</div>
+                    <div id="eraText" class="text-xs text-purple-400 font-bold tracking-widest">ANTROPOCENO</div>
+                </div>
+            </div>
+
+            <!-- Canvas Container -->
+            <div class="flex-1 bg-black border border-gray-900 rounded-lg relative overflow-hidden">
+                <!-- Y-Axis Labels Overlay (Custom) -->
+                <div class="absolute left-2 top-1/2 -translate-y-1/2 flex flex-col justify-between h-[90%] text-[9px] text-gray-700 tech-font pointer-events-none z-10">
+                    <span>+90° (N)</span>
+                    <span class="text-blue-500">0° (ECLÍPTICA)</span>
+                    <span>-90° (S)</span>
+                </div>
+                
+                <div class="w-full h-full p-0">
+                    <canvas id="skyChart"></canvas>
+                </div>
+                
+                <!-- Slider Bottom -->
+                <div class="absolute bottom-4 left-4 right-4 z-20 pointer-events-auto">
+                    <input type="range" id="timeSlider" min="-1000000" max="1000000" step="1000" value="0" class="w-full opacity-80 hover:opacity-100 transition-opacity">
+                    <div class="flex justify-between text-[10px] text-gray-600 mt-1 tech-font">
+                        <span>-1M</span>
+                        <span>0</span>
+                        <span>+1M</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- RIGHT PANEL: LIST -->
+        <div class="w-80 bg-gray-950 border-l border-gray-900 flex flex-col shrink-0 z-20 shadow-2xl">
+            <div class="p-3 border-b border-gray-900 bg-black">
+                <h2 class="text-gray-400 text-xs font-bold tech-font tracking-widest">
+                    REGISTRO ESTELAR
+                </h2>
+                <div class="text-[10px] text-gray-600">Ordenado por proximidad a Eclíptica</div>
+            </div>
+
+            <!-- List Container -->
+            <div id="constellationList" class="flex-1 overflow-y-auto custom-scroll p-0">
+                <!-- Javascript populates this -->
+            </div>
+        </div>
+
+    </main>
+
+    <script>
+        // --- DATA MODEL: MILLION YEAR SCALE ---
+        // Drift is simulated based on high-proper-motion data logic but simplified for visualization.
+        // We add "Deep Field" stars that start very far away.
+        
+        const constellationDB = [
+            // ZODIACO ACTUAL (Inestable a largo plazo)
+            { name: "Aries", baseLat: 2, drift: -0.05, type: 'legacy' },
+            { name: "Tauro", baseLat: -2, drift: -0.02, type: 'legacy' }, 
+            { name: "Géminis", baseLat: 1, drift: 0.015, type: 'legacy' }, 
+            { name: "Cáncer", baseLat: 3, drift: 0.04, type: 'legacy' },
+            { name: "Leo", baseLat: 0.5, drift: 0.09, type: 'legacy' }, 
+            { name: "Virgo", baseLat: 2, drift: -0.01, type: 'legacy' }, 
+            { name: "Libra", baseLat: 4, drift: -0.06, type: 'legacy' }, 
+            { name: "Escorpio", baseLat: -5, drift: -0.05, type: 'legacy' }, 
+            { name: "Ofiuco", baseLat: -2, drift: 0.02, type: 'legacy' }, 
+            { name: "Sagitario", baseLat: -4, drift: -0.02, type: 'legacy' },
+            { name: "Capricornio", baseLat: -3, drift: -0.03, type: 'legacy' },
+            { name: "Acuario", baseLat: -1, drift: 0.01, type: 'legacy' },
+            { name: "Piscis", baseLat: 1, drift: 0.02, type: 'legacy' },
+
+            // ACTORES DE LARGO PLAZO
+            { name: "Cetus", baseLat: -9, drift: 0.12, type: 'neighbor' }, 
+            { name: "Orión", baseLat: -18, drift: 0.008, type: 'neighbor' }, 
+            { name: "Sextans", baseLat: -8, drift: 0.06, type: 'neighbor' },
+            { name: "Scutum", baseLat: 5, drift: -0.11, type: 'neighbor' },
+            { name: "Águila", baseLat: 29, drift: -0.15, type: 'neighbor' },
+            { name: "Bootes", baseLat: 30, drift: -0.18, type: 'neighbor' }, // Arcturus drags it down fast
+            { name: "Eridanus", baseLat: -25, drift: 0.07, type: 'neighbor' },
+
+            // CAMPO PROFUNDO (Invisibles hoy, importantes en +/- 500k años)
+            // Simulated data representing stars currently far north/south drifting in
+            { name: "Ursa Major", baseLat: 60, drift: -0.12, type: 'deep' }, // Will dip down eventually
+            { name: "Crux (Cruz del Sur)", baseLat: -60, drift: 0.08, type: 'deep' }, // Will rise
+            { name: "Carina", baseLat: -65, drift: 0.09, type: 'deep' },
+            { name: "Cassiopeia", baseLat: 55, drift: -0.07, type: 'deep' },
+            { name: "Lyra (Vega)", baseLat: 62, drift: -0.14, type: 'deep' }, // Moving closer to us
+            { name: "Grus (Grulla)", baseLat: -45, drift: 0.05, type: 'deep' },
+            
+            // HIPOTÉTICOS (Nuevos cúmulos que entran al rango)
+            { name: "Alpha Centauri Complex", baseLat: -40, drift: 0.15, type: 'deep' }, // Very fast approach
+            { name: "Luhman 16", baseLat: -50, drift: 0.20, type: 'deep' } // Brown dwarfs rushing in
+        ];
+
+        const ctxSky = document.getElementById('skyChart').getContext('2d');
+        const listContainer = document.getElementById('constellationList');
+        const slider = document.getElementById('timeSlider');
+        const manualInput = document.getElementById('manualYearInput');
+        const yearDisplay = document.getElementById('yearDisplay');
+        const eraText = document.getElementById('eraText');
+        const playBtn = document.getElementById('playBtn');
+        const resetBtn = document.getElementById('resetBtn');
+
+        // --- CHART SETUP ---
+        Chart.defaults.color = '#4b5563';
+        Chart.defaults.font.family = "'Space Mono', monospace";
+
+        const skyChart = new Chart(ctxSky, {
+            type: 'line', 
+            data: {
+                datasets: [
+                    {
+                        label: 'Eclíptica (Zona Cero)',
+                        data: [{x:0, y:0}, {x:36, y:0}], 
+                        borderColor: '#3b82f6', // Bright Blue
+                        borderWidth: 1,
+                        borderDash: [2, 4],
+                        pointRadius: 0,
+                        fill: false
+                    },
+                    {
+                        label: 'Estrellas',
+                        data: [],
+                        showLine: false,
+                        backgroundColor: (ctx) => getColor(ctx.raw?.y, 'bg', ctx.raw?.type),
+                        borderColor: (ctx) => getColor(ctx.raw?.y, 'border', ctx.raw?.type),
+                        borderWidth: 1,
+                        // Radius logic: Biggest when near 0, tiny when far
+                        pointRadius: (ctx) => {
+                             const val = ctx.raw?.y;
+                             if (val === undefined) return 1;
+                             const dist = Math.abs(val);
+                             if (dist > 40) return 1.5; 
+                             return Math.max(2, 8 - (dist/5)); 
+                        }
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                animation: false,
+                layout: { padding: { left: 20, right: 20, top: 20, bottom: 40 } },
+                scales: {
+                    x: {
+                        type: 'category',
+                        labels: constellationDB.map(c => c.name),
+                        grid: { display: false },
+                        ticks: { display: false }
+                    },
+                    y: {
+                        min: -90, max: 90, // FULL SKY VIEW
+                        grid: {
+                            color: (ctx) => (ctx?.tick?.value === 0) ? 'rgba(59, 130, 246, 0.3)' : 'transparent',
+                            lineWidth: 1
+                        },
+                        ticks: { display: false } // Hide standard ticks, using custom overlay
+                    }
+                },
+                plugins: {
+                    tooltip: {
+                        backgroundColor: 'rgba(0,0,0,0.9)',
+                        titleColor: '#a78bfa',
+                        bodyFont: { family: "'Space Mono', monospace" },
+                        callbacks: {
+                            label: (ctx) => `${ctx.raw.name}: ${ctx.raw.y.toFixed(1)}°`
+                        }
+                    },
+                    legend: { display: false }
+                }
+            }
+        });
+
+        // Color Logic
+        function getColor(lat, layer, type) {
+            if (lat === undefined) return '#333';
+            const dist = Math.abs(lat);
+            const isNucleo = dist < 8;
+            
+            if (layer === 'bg') {
+                if (isNucleo && type === 'legacy') return '#4ade80'; // Green
+                if (isNucleo && type !== 'legacy') return '#a78bfa'; // Purple (New rulers)
+                if (dist < 20) return '#facc15'; // Yellow
+                return '#1f2937'; // Dark gray
+            } else {
+                if (isNucleo) return '#fff';
+                return 'transparent';
+            }
+        }
+
+        // --- SIMULATION CORE ---
+
+        function updateSimulation() {
+            const displacement = parseInt(slider.value);
+            
+            if (document.activeElement !== manualInput) {
+                manualInput.value = displacement;
+            }
+
+            // Calendar & Era Logic
+            const rawYear = 2026 + displacement;
+            let displayYearStr = "";
+            let eraName = "";
+            let eraColor = "text-gray-500";
+
+            if (rawYear > 0) {
+                displayYearStr = rawYear > 10000 ? `+${(rawYear/1000).toFixed(0)}k DC` : `${rawYear} DC`;
+                
+                if (displacement < 10000) { eraName = "ANTROPOCENO"; eraColor = "text-white"; }
+                else if (displacement < 100000) { eraName = "POST-HUMANO"; eraColor = "text-blue-400"; }
+                else if (displacement < 500000) { eraName = "DERIVA ESTELAR"; eraColor = "text-purple-400"; }
+                else { eraName = "NUEVO ORDEN GALÁCTICO"; eraColor = "text-rose-500 glitch"; }
+                
+            } else {
+                displayYearStr = `${Math.abs(rawYear/1000).toFixed(0)}k AC`;
+                if (displacement > -100000) { eraName = "PLEISTOCENO"; eraColor = "text-blue-300"; }
+                else { eraName = "PALEOLÍTICO PROFUNDO"; eraColor = "text-gray-400"; }
+            }
+
+            yearDisplay.innerText = displayYearStr;
+            eraText.innerText = eraName;
+            eraText.className = `text-xs font-bold tracking-widest ${eraColor}`;
+
+            // Physics Engine (Million Year Scale)
+            const currentState = constellationDB.map((c, index) => {
+                const factor = displacement / 1000;
+                let newLat = c.baseLat + (c.drift * factor);
+                
+                // Wrap Logic or Limit? 
+                // In reality, latitude wraps over 90 to (180-lat), but for 2D viz we clamp or bounce?
+                // Let's just Clamp for simplicity, implying they go "over the horizon"
+                if (newLat > 95) newLat = 95;
+                if (newLat < -95) newLat = -95;
+
+                const absLat = Math.abs(newLat);
+                
+                let status = "LEJOS";
+                let priority = 0;
+                let dotClass = "dot-void";
+                
+                if (absLat < 8) {
+                    status = "NÚCLEO"; 
+                    priority = 2;
+                    dotClass = c.type === 'legacy' ? "dot-green" : "dot-purple";
+                } else if (absLat < 20) {
+                    status = "LIMINAL";
+                    priority = 1;
+                    dotClass = "dot-yellow";
+                }
+
+                return { ...c, currentLat: newLat, status, priority, dotClass, index };
+            });
+
+            // 1. Update Chart
+            skyChart.data.datasets[1].data = currentState.map(c => ({
+                x: c.name,
+                y: c.currentLat,
+                name: c.name,
+                type: c.type
+            }));
+            skyChart.update();
+
+            // 2. Update List
+            const sortedList = [...currentState].sort((a, b) => {
+                // Sort by Priority (Visible first), then distance
+                if (b.priority !== a.priority) return b.priority - a.priority;
+                return Math.abs(a.currentLat) - Math.abs(b.currentLat);
+            });
+            
+            listContainer.innerHTML = ""; 
+
+            sortedList.forEach(item => {
+                // Filter: Only show items that are somewhat relevant or visible
+                if (item.priority === 0 && Math.abs(item.currentLat) > 40) return;
+
+                const row = document.createElement('div');
+                const activeClass = item.priority > 0 ? 'bg-gray-900 border-l-2 border-purple-500' : 'border-l-2 border-transparent opacity-60';
+                
+                row.className = `flex justify-between items-center p-2 mb-1 text-xs ${activeClass}`;
+                
+                row.innerHTML = `
+                    <div class="flex items-center gap-2 w-1/2">
+                        <span class="status-dot ${item.dotClass}"></span>
+                        <span class="${item.priority === 2 ? 'text-white font-bold' : 'text-gray-400'} truncate">${item.name}</span>
+                    </div>
+                    <div class="font-mono text-gray-500 w-1/4 text-right">
+                        ${item.currentLat.toFixed(0)}°
+                    </div>
+                `;
+                listContainer.appendChild(row);
+            });
+        }
+
+        // --- EVENTS ---
+
+        slider.addEventListener('input', updateSimulation);
+        manualInput.addEventListener('input', () => {
+            let val = parseInt(manualInput.value);
+            if (!isNaN(val)) {
+                if (val > 1000000) val = 1000000;
+                if (val < -1000000) val = -1000000;
+                slider.value = val;
+                updateSimulation();
+            }
+        });
+
+        resetBtn.addEventListener('click', () => {
+            isPlaying = false;
+            cancelAnimationFrame(animationId);
+            playBtn.innerText = "▶ SIMULAR";
+            slider.value = 0;
+            updateSimulation();
+        });
+
+        let isPlaying = false;
+        let animationId;
+
+        function animate() {
+            if (!isPlaying) return;
+            let val = parseInt(slider.value);
+            
+            if (val >= 1000000 || val <= -1000000) {
+                isPlaying = false;
+                playBtn.innerText = "▶ SIMULAR";
+                cancelAnimationFrame(animationId);
+                return;
+            }
+            
+            val += 2000; // Fast speed for 1M scale
+            slider.value = val;
+            updateSimulation();
+            animationId = requestAnimationFrame(animate);
+        }
+
+        playBtn.addEventListener('click', () => {
+            if (isPlaying) {
+                isPlaying = false;
+                playBtn.innerText = "▶ SIMULAR";
+                cancelAnimationFrame(animationId);
+            } else {
+                isPlaying = true;
+                playBtn.innerText = "⏸ PAUSA";
+                animate();
+            }
+        });
+
+        updateSimulation();
+
+    </script>
+</body>
+</html>
